@@ -1,0 +1,15 @@
+{
+  "name": "winc-plugins",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Winc plugins by shuigouxioayu: i18n Preview and React Native Snippets.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build-plugin.js",
+    "test": "node test/lsp.test.js"
+  },
+  "dependencies": {
+    "typescript": "^5.9.3",
+    "typescript-language-server": "^5.3.0"
+  }
+}

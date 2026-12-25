@@ -1,0 +1,4 @@
+{
+  "plugin.name": "React Native Snippets",
+  "plugin.description": "React Native code snippets for components, lists, forms, modals, styles, Platform, Alert, Linking and common hooks. Works with Winc's built-in JavaScript, TypeScript and TSX support."
+}

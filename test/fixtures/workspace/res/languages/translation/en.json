@@ -1,0 +1,10 @@
+{
+  "all_devices_count": "All devices ({{count}})",
+  "all_devices": "All devices",
+  "all_apps_count": "All apps ({{count}})",
+  "all_apps": "All apps",
+  "usage": "Data usage",
+  "nested": {
+    "title": "Nested title"
+  }
+}

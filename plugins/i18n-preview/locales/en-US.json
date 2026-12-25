@@ -1,0 +1,13 @@
+{
+  "plugin.name": "i18n Preview",
+  "plugin.description": "Show translations for calls such as strings('key'), t('key'), $t('key') or i18n.t('key') as inline hints, with multi-language hover details. Configurable i18n directory, function names and preview language, with a TypeScript language server proxy.",
+  "setting.i18nDir.title": "i18n directory",
+  "setting.i18nDir.description": "Directory containing the language JSON files such as zh.json and en.json. Relative paths resolve against the workspace folder.",
+  "setting.functionNames.title": "Translation function names",
+  "setting.functionNames.description": "Comma-separated call names to preview, such as strings, t, $t, i18n.t. Dotted names are supported and suffix matching also finds calls like i18n.t or this.$t when t or $t is configured.",
+  "setting.previewLanguage.title": "Preview language",
+  "setting.previewLanguage.description": "Language shown in inline hints. Missing translations fall back to zh, then en.",
+  "setting.previewLanguage.zh": "中文 (zh)",
+  "setting.tsServer.title": "TypeScript server command",
+  "setting.tsServer.description": "Command used behind the proxy. auto prefers a workspace typescript-language-server, then PATH. Use none to disable TypeScript features."
+}

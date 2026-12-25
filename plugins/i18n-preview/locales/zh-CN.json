@@ -1,0 +1,13 @@
+{
+  "plugin.name": "i18n 预览",
+  "plugin.description": "为 strings('key')、t('key')、$t('key')、i18n.t('key') 等翻译调用显示内联译文提示和悬停多语言详情；支持配置 i18n 目录、函数名和预览语言，并代理 TypeScript 语言服务器。",
+  "setting.i18nDir.title": "i18n 目录",
+  "setting.i18nDir.description": "存放 zh.json、en.json 等语言 JSON 文件的目录；相对路径按工作区目录解析。",
+  "setting.functionNames.title": "翻译函数名",
+  "setting.functionNames.description": "需要预览的调用名，用逗号分隔，例如 strings, t, $t, i18n.t。支持带点的名称；配置 t 或 $t 时也会匹配 i18n.t、this.$t 这类调用。",
+  "setting.previewLanguage.title": "预览语言",
+  "setting.previewLanguage.description": "内联提示显示的语言；缺失时依次回退到 zh、en。",
+  "setting.previewLanguage.zh": "中文 (zh)",
+  "setting.tsServer.title": "TypeScript 服务器命令",
+  "setting.tsServer.description": "代理后端的命令。auto 会优先使用工作区或 PATH 中的 typescript-language-server；填 none 可关闭 TS 功能。"
+}

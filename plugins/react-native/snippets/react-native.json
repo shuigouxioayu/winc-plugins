@@ -1,0 +1,246 @@
+{
+  "React Native import": {
+    "prefix": ["rnimp", "rnimport"],
+    "body": [
+      "import { ${1:View, Text, StyleSheet} } from 'react-native';$0"
+    ],
+    "description": "Import commonly used React Native components"
+  },
+  "React Native component": {
+    "prefix": ["rnfc", "rncomponent"],
+    "body": [
+      "import React from 'react';",
+      "import { View, Text, StyleSheet } from 'react-native';",
+      "",
+      "export default function ${1:Component}() {",
+      "\treturn (",
+      "\t\t<View style={styles.container}>",
+      "\t\t\t<Text>${2:Hello}</Text>",
+      "\t\t</View>",
+      "\t);",
+      "}",
+      "",
+      "const styles = StyleSheet.create({",
+      "\tcontainer: {",
+      "\t\tflex: 1,",
+      "\t\tpadding: ${0:16},",
+      "\t},",
+      "});"
+    ],
+    "description": "React Native function component with StyleSheet"
+  },
+  "React Native screen": {
+    "prefix": ["rnscreen"],
+    "body": [
+      "import { SafeAreaView, ScrollView, StyleSheet, Text } from 'react-native';",
+      "",
+      "export default function ${1:Screen}() {",
+      "\treturn (",
+      "\t\t<SafeAreaView style={styles.safeArea}>",
+      "\t\t\t<ScrollView contentContainerStyle={styles.content}>",
+      "\t\t\t\t<Text style={styles.title}>${2:Title}</Text>",
+      "\t\t\t</ScrollView>",
+      "\t\t</SafeAreaView>",
+      "\t);",
+      "}",
+      "",
+      "const styles = StyleSheet.create({",
+      "\tsafeArea: {",
+      "\t\tflex: 1,",
+      "\t},",
+      "\tcontent: {",
+      "\t\tpadding: ${0:16},",
+      "\t},",
+      "\ttitle: {",
+      "\t\tfontSize: 20,",
+      "\t\tfontWeight: '600',",
+      "\t},",
+      "});"
+    ],
+    "description": "React Native screen with SafeAreaView and ScrollView"
+  },
+  "View": {
+    "prefix": ["rnview"],
+    "body": [
+      "<View style={styles.${1:container}}>",
+      "\t${0}",
+      "</View>"
+    ],
+    "description": "A React Native View"
+  },
+  "Text": {
+    "prefix": ["rntext"],
+    "body": [
+      "<Text style={styles.${1:text}}>${0:Text}</Text>"
+    ],
+    "description": "A React Native Text element"
+  },
+  "Image": {
+    "prefix": ["rnimage"],
+    "body": [
+      "<Image source={{ uri: '${1:https://example.com/image.png}' }} style={styles.${2:image}} resizeMode=\"${3:cover}\" />$0"
+    ],
+    "description": "A React Native Image with a remote URI"
+  },
+  "Pressable": {
+    "prefix": ["rnpressable", "rnbutton"],
+    "body": [
+      "<Pressable",
+      "\tonPress={${1:handlePress}}",
+      "\tstyle={({ pressed }) => [styles.${2:button}, pressed && styles.pressed]}",
+      ">",
+      "\t<Text style={styles.buttonText}>${0:Button}</Text>",
+      "</Pressable>"
+    ],
+    "description": "A React Native Pressable with pressed style"
+  },
+  "FlatList": {
+    "prefix": ["rnflatlist"],
+    "body": [
+      "<FlatList",
+      "\tdata={${1:data}}",
+      "\tkeyExtractor={(item) => String(item.${2:id})}",
+      "\trenderItem={({ item }) => (",
+      "\t\t<Text style={styles.item}>{item.${3:name}}</Text>",
+      "\t)}",
+      "\tListEmptyComponent={<Text>${4:No data}</Text>}",
+      "/>"
+    ],
+    "description": "A React Native FlatList"
+  },
+  "TextInput": {
+    "prefix": ["rninput", "rntextinput"],
+    "body": [
+      "<TextInput",
+      "\tvalue={${1:value}}",
+      "\tonChangeText={${2:setValue}}",
+      "\tplaceholder=\"${3:Enter text}\"",
+      "\tstyle={styles.input}",
+      "/>"
+    ],
+    "description": "A controlled React Native TextInput"
+  },
+  "ScrollView": {
+    "prefix": ["rnscroll", "rnscrollview"],
+    "body": [
+      "<ScrollView",
+      "\tcontentContainerStyle={styles.${1:content}}",
+      "\tshowsVerticalScrollIndicator={${2:false}}",
+      ">",
+      "\t${0}",
+      "</ScrollView>"
+    ],
+    "description": "A React Native ScrollView"
+  },
+  "SafeAreaView": {
+    "prefix": ["rnsafearea"],
+    "body": [
+      "<SafeAreaView style={styles.${1:safeArea}}>",
+      "\t${0}",
+      "</SafeAreaView>"
+    ],
+    "description": "A React Native SafeAreaView"
+  },
+  "Modal": {
+    "prefix": ["rnmodal"],
+    "body": [
+      "<Modal",
+      "\tvisible={${1:visible}}",
+      "\tanimationType=\"${2:slide}\"",
+      "\ttransparent={${3:true}}",
+      "\tonRequestClose={${4:handleClose}}",
+      ">",
+      "\t<View style={styles.${5:modalContainer}}>",
+      "\t\t${0}",
+      "\t</View>",
+      "</Modal>"
+    ],
+    "description": "A React Native Modal"
+  },
+  "ActivityIndicator": {
+    "prefix": ["rnloading", "rnactivityindicator"],
+    "body": [
+      "<ActivityIndicator size=\"${1:large}\" color=\"${2:#007AFF}\" />$0"
+    ],
+    "description": "A React Native ActivityIndicator"
+  },
+  "KeyboardAvoidingView": {
+    "prefix": ["rnkeyboard", "rnkeyboardavoidingview"],
+    "body": [
+      "<KeyboardAvoidingView",
+      "\tstyle={styles.${1:container}}",
+      "\tbehavior={Platform.OS === 'ios' ? 'padding' : undefined}",
+      ">",
+      "\t${0}",
+      "</KeyboardAvoidingView>"
+    ],
+    "description": "A React Native KeyboardAvoidingView"
+  },
+  "RefreshControl": {
+    "prefix": ["rnrefresh"],
+    "body": [
+      "<RefreshControl",
+      "\trefreshing={${1:refreshing}}",
+      "\tonRefresh={${2:onRefresh}}",
+      "/>"
+    ],
+    "description": "A React Native RefreshControl"
+  },
+  "StatusBar": {
+    "prefix": ["rnstatusbar"],
+    "body": [
+      "<StatusBar barStyle=\"${1:dark-content}\" backgroundColor=\"${2:#ffffff}\" />$0"
+    ],
+    "description": "A React Native StatusBar"
+  },
+  "StyleSheet": {
+    "prefix": ["rnstyle", "rnstylesheet"],
+    "body": [
+      "const styles = StyleSheet.create({",
+      "\t${1:container}: {",
+      "\t\t${0:flex: 1},",
+      "\t},",
+      "});"
+    ],
+    "description": "Create a React Native StyleSheet"
+  },
+  "Platform.select": {
+    "prefix": ["rnplatform"],
+    "body": [
+      "Platform.select({",
+      "\tios: ${1},",
+      "\tandroid: ${2},",
+      "\tdefault: ${0},",
+      "})"
+    ],
+    "description": "Choose a value per platform with Platform.select"
+  },
+  "Alert": {
+    "prefix": ["rnalert"],
+    "body": [
+      "Alert.alert('${1:Title}', '${2:Message}', [{ text: '${3:OK}', onPress: () => {} }]);$0"
+    ],
+    "description": "Show a React Native Alert"
+  },
+  "Open URL": {
+    "prefix": ["rnlink", "rnopenurl"],
+    "body": [
+      "Linking.openURL('${1:https://example.com}');$0"
+    ],
+    "description": "Open a URL with React Native Linking"
+  },
+  "useWindowDimensions": {
+    "prefix": ["rnusedimensions"],
+    "body": [
+      "const { width, height } = useWindowDimensions();$0"
+    ],
+    "description": "Read window dimensions in a React Native component"
+  },
+  "useColorScheme": {
+    "prefix": ["rncolorscheme"],
+    "body": [
+      "const colorScheme = useColorScheme();$0"
+    ],
+    "description": "Read the active color scheme in a React Native component"
+  }
+}

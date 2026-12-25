@@ -1,0 +1,10 @@
+{
+  "all_devices_count": "全部设备（{{count}}）",
+  "all_devices": "全部设备",
+  "all_apps_count": "全部应用（{{count}}）",
+  "all_apps": "全部应用",
+  "usage": "使用流量",
+  "nested": {
+    "title": "嵌套标题"
+  }
+}

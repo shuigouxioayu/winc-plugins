@@ -1,0 +1,67 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "declarative",
+  "license": "MIT",
+  "id": "shuigouxioayu.i18n-preview",
+  "name": "%plugin.name%",
+  "version": "0.1.0",
+  "winc": ">=0.3.1030",
+  "description": "%plugin.description%",
+  "permissions": [
+    { "kind": "process", "command": "node" }
+  ],
+  "contributes": {
+    "settings": [
+      {
+        "key": "i18nDir",
+        "title": "%setting.i18nDir.title%",
+        "description": "%setting.i18nDir.description%",
+        "type": "string",
+        "default": "res/languages/translation"
+      },
+      {
+        "key": "functionNames",
+        "title": "%setting.functionNames.title%",
+        "description": "%setting.functionNames.description%",
+        "type": "string",
+        "default": "strings, t, $t, i18n.t"
+      },
+      {
+        "key": "previewLanguage",
+        "title": "%setting.previewLanguage.title%",
+        "description": "%setting.previewLanguage.description%",
+        "type": "choice",
+        "options": ["zh", "en", "ja", "hu"],
+        "optionLabels": [
+          "%setting.previewLanguage.zh%",
+          "English (en)",
+          "日本語 (ja)",
+          "Magyar (hu)"
+        ],
+        "default": "zh"
+      },
+      {
+        "key": "tsServer",
+        "title": "%setting.tsServer.title%",
+        "description": "%setting.tsServer.description%",
+        "type": "string",
+        "default": "auto"
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "typescript",
+        "command": "node"
+      },
+      {
+        "language": "tsx",
+        "command": "node"
+      },
+      {
+        "language": "javascript",
+        "command": "node"
+      }
+    ]
+  }
+}

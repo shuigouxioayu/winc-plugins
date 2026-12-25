@@ -1,0 +1,27 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "declarative",
+  "license": "MIT",
+  "id": "shuigouxioayu.react-native",
+  "name": "%plugin.name%",
+  "version": "0.1.0",
+  "winc": ">=0.3.1030",
+  "description": "%plugin.description%",
+  "contributes": {
+    "snippets": [
+      {
+        "language": "javascript",
+        "path": "snippets/react-native.json"
+      },
+      {
+        "language": "typescript",
+        "path": "snippets/react-native.json"
+      },
+      {
+        "language": "tsx",
+        "path": "snippets/react-native.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "plugin.name": "React Native 代码片段",
+  "plugin.description": "面向 React Native 的常用代码片段：组件、列表、输入框、弹窗、样式、Platform、Alert、Linking 和常用 Hooks。配合 Winc 内置的 JavaScript、TypeScript、TSX 支持使用。"
+}
