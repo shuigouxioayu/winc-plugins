@@ -82,7 +82,7 @@ Notes:
 - Hover and inline hints cover `typescript`, `tsx` and `javascript` documents.
 - If manual LSP commands are configured in Winc for these languages, Winc uses those manual commands instead of this plugin's language server.
 - The plugin registers its language server process under the program name `node`. Server-level settings written in Winc's `lsp.servers` for `typescript-language-server` do not automatically apply to this plugin. Use the `tsServer` setting to choose or customize the backend command instead.
-- If the TypeScript server exits unexpectedly, the plugin restarts it with backoff, reinitializes it and replays open documents. After repeated failures it exits so Winc can restart the language server.
+- If the TypeScript server exits unexpectedly, the plugin restarts it with backoff, reinitializes it and replays open documents. The restart counter resets only after the server has run stably for 10 seconds, and after repeated failures the plugin exits so Winc can restart the language server.
 
 ## Development
 

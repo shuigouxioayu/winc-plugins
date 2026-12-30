@@ -27,9 +27,27 @@ class LspClient {
       this.stderr += chunk.toString('utf8');
     });
     this.proc.stdout.on('data', (chunk) => this.feed(chunk));
+    this.proc.stdin.on('error', () => {});
+    this.exited = false;
+    this.exitCode = null;
+    this.exitSignal = null;
     this.proc.on('exit', (code, signal) => {
+      this.exited = true;
+      this.exitCode = code;
+      this.exitSignal = signal;
       for (const [, entry] of this.waiting) entry.reject(new Error('process exited: ' + (code || signal)));
       this.waiting.clear();
+    });
+  }
+
+  waitForExit(timeoutMs = 20000) {
+    if (this.exited) return Promise.resolve({ code: this.exitCode, signal: this.exitSignal });
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout waiting for process exit')), timeoutMs);
+      this.proc.on('exit', (code, signal) => {
+        clearTimeout(timer);
+        resolve({ code, signal });
+      });
     });
   }
 
@@ -83,6 +101,7 @@ class LspClient {
   }
 
   async close() {
+    if (this.exited) return;
     try {
       await this.request('shutdown', null, 3000).catch(() => {});
       this.notify('exit', null);
@@ -317,6 +336,21 @@ async function testTsRestart() {
   }
 }
 
+async function testTsCrashLoop() {
+  const fakeServer = path.join(__dirname, 'fixtures', 'fake-ts-server.js');
+  const command = '"' + process.execPath + '" "' + fakeServer + '" --crash-after-init';
+  const client = new LspClient(['--i18n-dir', i18nDir, '--lang', 'zh', '--ts', command]);
+  try {
+    const init = await client.request('initialize', initializeParams(), 20000);
+    assert.ok(init.capabilities.hoverProvider, 'expected initialize result before crash');
+    const exit = await client.waitForExit(25000);
+    assert.strictEqual(exit.code, 1, 'expected proxy to exit after restart limit, got ' + JSON.stringify(exit));
+    console.log('ts crash loop ok: exited after restart limit');
+  } finally {
+    await client.close();
+  }
+}
+
 async function testProxy() {
   const client = new LspClient(['--i18n-dir', i18nDir, '--lang', 'zh', '--ts', 'auto']);
   try {
@@ -404,6 +438,7 @@ async function testProxy() {
   await testConfiguredFunctions();
   await testInlineManifest();
   await testTsRestart();
+  await testTsCrashLoop();
   await testProxy();
   console.log('all tests passed');
 })().catch((error) => {

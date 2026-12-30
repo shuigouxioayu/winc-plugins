@@ -2,6 +2,7 @@
 
 let buffer = Buffer.alloc(0);
 const docs = new Set();
+const crashAfterInit = process.argv.includes('--crash-after-init');
 
 function send(message) {
   const body = Buffer.from(JSON.stringify(message), 'utf8');
@@ -28,6 +29,9 @@ function handle(message) {
         serverInfo: { name: 'fake-ts-server', version: String(process.pid) }
       }
     });
+    if (crashAfterInit) {
+      setTimeout(() => process.exit(3), 50);
+    }
     return;
   }
 

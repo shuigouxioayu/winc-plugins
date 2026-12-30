@@ -7,7 +7,7 @@ const os = require('os');
 const cp = require('child_process');
 const { fileURLToPath } = require('url');
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 
 function parseFunctionNames(value) {
   const names = String(value || '')
@@ -104,6 +104,7 @@ const queuedRequests = [];
 
 const MAX_TS_RESTARTS = 3;
 const TS_RESTART_DELAYS = [500, 1000, 2000];
+const TS_STABLE_RESET_MS = 10000;
 
 let child = null;
 let childReady = false;
@@ -111,6 +112,7 @@ let childWasReady = false;
 let shuttingDown = false;
 let lastChildInitializeParams = null;
 let restartTimer = null;
+let stableTimer = null;
 let restartInFlight = false;
 let restartAttempts = 0;
 let internalRequestSequence = 0;
@@ -886,8 +888,32 @@ function queueOrRespondRequest(message) {
   return false;
 }
 
+function clearStableTimer() {
+  if (stableTimer) {
+    clearTimeout(stableTimer);
+    stableTimer = null;
+  }
+}
+
+function scheduleStableReset() {
+  clearStableTimer();
+  stableTimer = setTimeout(() => {
+    stableTimer = null;
+    if (!child || !childReady) return;
+    restartAttempts = 0;
+    debug('TypeScript server stable; restart attempts reset');
+  }, TS_STABLE_RESET_MS);
+  if (stableTimer.unref) stableTimer.unref();
+}
+
 function scheduleTsRestart() {
   if (restartTimer || shuttingDown) return;
+  if (restartAttempts >= MAX_TS_RESTARTS) {
+    debug('TypeScript server restart limit reached; exiting for Winc to restart');
+    failQueuedRequests('TypeScript language server is not available');
+    process.exit(1);
+    return;
+  }
   const delay = TS_RESTART_DELAYS[Math.min(restartAttempts, TS_RESTART_DELAYS.length - 1)];
   restartAttempts++;
   debug('scheduling TypeScript server restart attempt', restartAttempts, 'in', delay, 'ms');
@@ -953,6 +979,7 @@ function handleRestartInitializeResponse(request, message) {
   if (message.error) {
     debug('TypeScript restart initialize failed:', JSON.stringify(message.error));
     restartInFlight = false;
+    clearStableTimer();
     restartAttempts = Math.max(restartAttempts, 1);
     const proc = child;
     child = null;
@@ -970,9 +997,9 @@ function handleRestartInitializeResponse(request, message) {
 
   debug('TypeScript server restarted');
   restartInFlight = false;
-  restartAttempts = 0;
   childReady = true;
   childWasReady = true;
+  scheduleStableReset();
   sendToChild({ jsonrpc: '2.0', method: 'initialized', params: {} });
   replayOpenDocuments();
   flushQueuedRequests();
@@ -980,6 +1007,7 @@ function handleRestartInitializeResponse(request, message) {
 
 function startChild(initializeParams) {
   if (child) return null;
+  clearStableTimer();
   const launch = resolveTsLaunch();
   if (!launch) return null;
   try {
@@ -1010,6 +1038,7 @@ function startChild(initializeParams) {
     if (child !== proc) return;
     const wasRestart = restartInFlight;
     if (wasRestart) restartInFlight = false;
+    clearStableTimer();
     debug('TypeScript server stopped:', reason);
     child = null;
     childReady = false;
@@ -1096,6 +1125,7 @@ function onChildMessage(proc, message) {
   if (request.method === 'initialize') {
     if (message.error) {
       debug('TypeScript initialize failed:', JSON.stringify(message.error));
+      clearStableTimer();
       childReady = false;
       const proc = child;
       child = null;
@@ -1110,7 +1140,7 @@ function onChildMessage(proc, message) {
     } else {
       childReady = true;
       childWasReady = true;
-      restartAttempts = 0;
+      scheduleStableReset();
       responseOk(request.id, mergeInitializeResult(message.result));
     }
     return;
@@ -1251,6 +1281,7 @@ function onClientMessage(message) {
       clearTimeout(restartTimer);
       restartTimer = null;
     }
+    clearStableTimer();
     restartInFlight = false;
     failQueuedRequests('TypeScript language server is shutting down');
     if (child && childReady && hasId) {
@@ -1274,6 +1305,7 @@ function onClientMessage(message) {
 
   if (method === 'exit') {
     shuttingDown = true;
+    clearStableTimer();
     if (child && childReady) sendToChild(message);
     process.exit(0);
     return;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Fix an infinite TypeScript server restart loop when the server initialized successfully but crashed shortly after: the restart counter is now reset only after the server has run stably for 10 seconds.
+- Enforce the restart limit for failures that occur after TypeScript server initialization.
+
 ## 0.1.1
 
 - Allow any language file name in `previewLanguage`, such as `zh-CN` or `en-US`.

@@ -5,7 +5,7 @@
   "license": "MIT",
   "id": "shuigouxioayu.i18n-preview",
   "name": "%plugin.name%",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "winc": ">=0.3.1030",
   "description": "%plugin.description%",
   "permissions": [
