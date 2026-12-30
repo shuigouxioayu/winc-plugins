@@ -1,0 +1,10 @@
+{
+  "all_devices_count": "全部设备（zh-CN，{{count}}）",
+  "all_devices": "全部设备（zh-CN）",
+  "all_apps_count": "全部应用（zh-CN，{{count}}）",
+  "all_apps": "全部应用（zh-CN）",
+  "usage": "使用流量（zh-CN）",
+  "nested": {
+    "title": "嵌套标题（zh-CN）"
+  }
+}

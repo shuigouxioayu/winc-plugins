@@ -106,9 +106,10 @@ class LspClient {
   }
 }
 
-function initializeParams() {
+function initializeParams(locale = 'zh-CN') {
   return {
     processId: process.pid,
+    locale,
     rootUri: pathToFileURL(workspaceDir).toString(),
     workspaceFolders: [{ uri: pathToFileURL(workspaceDir).toString(), name: 'fixture' }],
     capabilities: {}
@@ -143,10 +144,10 @@ function fullRange(text) {
   };
 }
 
-async function testStandalone(lang, expectations) {
+async function testStandalone(lang, expectations, locale = 'zh-CN') {
   const client = new LspClient(['--i18n-dir', i18nDir, '--lang', lang, '--ts', 'none']);
   try {
-    const init = await client.request('initialize', initializeParams());
+    const init = await client.request('initialize', initializeParams(locale));
     assert.strictEqual(init.capabilities.inlayHintProvider, true);
     assert.strictEqual(init.capabilities.hoverProvider, true);
     client.notify('initialized', {});
@@ -265,6 +266,57 @@ async function testInlineManifest() {
   }
 }
 
+async function testTsRestart() {
+  const fakeServer = path.join(__dirname, 'fixtures', 'fake-ts-server.js');
+  const command = '"' + process.execPath + '" "' + fakeServer + '"';
+  const client = new LspClient(['--i18n-dir', i18nDir, '--lang', 'zh', '--ts', command]);
+  try {
+    const init = await client.request('initialize', initializeParams(), 20000);
+    assert.ok(init.capabilities.completionProvider, 'expected fake TypeScript completionProvider');
+    client.notify('initialized', {});
+    const text = await openSample(client);
+    const uri = pathToFileURL(sampleFile).toString();
+    const position = hoverPosition(text, 'all_apps_count');
+
+    const completionBefore = await client.request('textDocument/completion', {
+      textDocument: { uri },
+      position
+    });
+    const itemsBefore = Array.isArray(completionBefore) ? completionBefore : completionBefore.items;
+    const beforeItem = itemsBefore.find((item) => String(item.label).startsWith('pid-'));
+    assert.ok(beforeItem, 'expected fake TS completion label');
+    assert.ok(String(beforeItem.detail).includes('hasDoc=1'), 'expected document to be open before crash');
+
+    client.notify('test/crash', null);
+
+    let afterItem = null;
+    const deadline = Date.now() + 12000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      try {
+        const completionAfter = await client.request(
+          'textDocument/completion',
+          { textDocument: { uri }, position },
+          3000
+        );
+        const itemsAfter = Array.isArray(completionAfter) ? completionAfter : completionAfter.items;
+        const candidate = itemsAfter.find((item) => String(item.label).startsWith('pid-'));
+        if (candidate && candidate.label !== beforeItem.label) {
+          afterItem = candidate;
+          break;
+        }
+      } catch (_) {
+        // The proxy may be restarting the TypeScript server; retry.
+      }
+    }
+    assert.ok(afterItem, 'TypeScript server did not restart after unexpected exit');
+    assert.ok(String(afterItem.detail).includes('hasDoc=1'), 'open document was not replayed after restart');
+    console.log('ts restart ok:', beforeItem.label, '->', afterItem.label, afterItem.detail);
+  } finally {
+    await client.close();
+  }
+}
+
 async function testProxy() {
   const client = new LspClient(['--i18n-dir', i18nDir, '--lang', 'zh', '--ts', 'auto']);
   try {
@@ -335,10 +387,23 @@ async function testProxy() {
   });
   await testStandalone('ja', {
     hints: ['[ja 缺失，回退 zh]', '全部应用（{{count}}）'],
-    hover: ['**ja**', '全部应用', 'All apps']
+    hover: ['**ja**', '全部应用', 'All apps', '预览（ja）：']
   });
+  await testStandalone('zh-CN', {
+    hints: ['全部设备（zh-CN，{{count}}）', '全部应用（zh-CN，{{count}}）'],
+    hover: ['all_apps_count', '全部应用（zh-CN，{{count}}）']
+  });
+  await testStandalone(
+    'ja',
+    {
+      hints: ['[ja missing, fallback zh]', '全部应用（{{count}}）'],
+      hover: ['(missing)', 'Preview (ja):']
+    },
+    'en-US'
+  );
   await testConfiguredFunctions();
   await testInlineManifest();
+  await testTsRestart();
   await testProxy();
   console.log('all tests passed');
 })().catch((error) => {

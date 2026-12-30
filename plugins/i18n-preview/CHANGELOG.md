@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Allow any language file name in `previewLanguage`, such as `zh-CN` or `en-US`.
+- Document that server-level `lsp.servers` settings for `typescript-language-server` do not apply because the plugin language server process is registered as `node`.
+- Automatically restart the TypeScript server after an unexpected exit, reinitialize it and replay open documents.
+- Localize missing-translation hints and hover text for Chinese and English users.
+
 ## 0.1.0
 
 - First release.

@@ -1,6 +1,6 @@
 {
   "name": "winc-plugins",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Winc plugins by shuigouxioayu: i18n Preview and React Native Snippets.",
   "license": "MIT",

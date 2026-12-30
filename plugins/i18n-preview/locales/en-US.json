@@ -6,8 +6,7 @@
   "setting.functionNames.title": "Translation function names",
   "setting.functionNames.description": "Comma-separated call names to preview, such as strings, t, $t, i18n.t. Dotted names are supported and suffix matching also finds calls like i18n.t or this.$t when t or $t is configured.",
   "setting.previewLanguage.title": "Preview language",
-  "setting.previewLanguage.description": "Language shown in inline hints. Missing translations fall back to zh, then en.",
-  "setting.previewLanguage.zh": "中文 (zh)",
+  "setting.previewLanguage.description": "Language file name shown in inline hints, for example zh, zh-CN, en, en-US or ja. Missing translations fall back to zh, then en.",
   "setting.tsServer.title": "TypeScript server command",
   "setting.tsServer.description": "Command used behind the proxy. auto prefers a workspace typescript-language-server, then PATH. Use none to disable TypeScript features."
 }

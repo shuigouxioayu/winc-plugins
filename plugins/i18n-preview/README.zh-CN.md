@@ -12,9 +12,10 @@ Winc 插件：在编辑器中直接显示 i18n 调用的译文，支持 `strings
 - **多语言悬停**：鼠标悬停在调用或提示上，显示 i18n 目录中所有语言的译文
 - **函数名可配置**：支持 `strings`、`t`、`$t`、`i18n.t`、`translate` 等项目实际使用的函数名
 - **i18n 目录可配置**：默认 `res/languages/translation`，支持相对工作区目录或绝对路径
-- **预览语言**：可切换 `zh`、`en`、`ja`、`hu`
+- **预览语言**：可填写任意语言文件名，例如 `zh`、`zh-CN`、`en`、`en-US`、`ja`
 - **缺失回退**：当前语言缺失时依次回退到 `zh`、`en`，并标注 `[ja 缺失，回退 zh]`
 - **保留 TypeScript 功能**：代理 `typescript-language-server`，合并悬停与内联提示
+- **TypeScript 服务器恢复**：TS 服务器异常退出时自动重启并重放已打开文档
 - **纯本地运行**：只读取翻译 JSON 文件并启动本机进程，不访问网络、不写文件
 
 ## 使用前提
@@ -51,7 +52,7 @@ return strings('item_count', { count });
 | --- | --- | --- |
 | `i18nDir` | `res/languages/translation` | 存放 `zh.json`、`en.json` 等语言文件的目录；相对路径按工作区目录解析 |
 | `functionNames` | `strings, t, $t, i18n.t` | 需要识别的翻译函数名，逗号分隔；支持带点名称，并兼容后缀匹配（配置 `$t` 可匹配 `this.$t`，配置 `t` 可匹配 `i18n.t`） |
-| `previewLanguage` | `zh` | 内联提示显示的语言：`zh`、`en`、`ja`、`hu` |
+| `previewLanguage` | `zh` | 内联提示显示的语言文件名，可填任意名称，例如 `zh`、`zh-CN`、`en-US`、`ja` |
 | `tsServer` | `auto` | 代理后端的 TypeScript 服务器命令；`auto` 先找项目再找 `PATH`，填 `none` 可关闭 TS 代理 |
 
 修改 `previewLanguage`、`i18nDir` 或 `functionNames` 后，Winc 会自动重启插件的语言服务器，提示随之更新。
@@ -80,6 +81,8 @@ this.$t('item_count')
 - 原文 `strings(...)` 会保留，插件只追加内联提示，不会视觉替换源码文本。
 - 悬停和内联提示支持 `typescript`、`tsx`、`javascript` 文档。
 - 如果 Winc 中为这些语言手动配置了 LSP 命令，Winc 会优先使用手动配置，本插件的语言服务器不会生效。
+- 本插件的语言服务器进程由 `node` 启动，在 Winc 的 `lsp.servers` 中针对 `typescript-language-server` 编写的服务器级设置不会自动应用到本插件；请通过插件的 `tsServer` 设置选择或自定义后端命令。
+- TypeScript 服务器异常退出时，插件会按退避策略自动重启、重新初始化并重放已打开文档；连续失败达到上限后退出插件进程，由 Winc 重启语言服务器。
 
 ## 开发
 

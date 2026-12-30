@@ -5,7 +5,7 @@
   "license": "MIT",
   "id": "shuigouxioayu.i18n-preview",
   "name": "%plugin.name%",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "winc": ">=0.3.1030",
   "description": "%plugin.description%",
   "permissions": [
@@ -31,14 +31,7 @@
         "key": "previewLanguage",
         "title": "%setting.previewLanguage.title%",
         "description": "%setting.previewLanguage.description%",
-        "type": "choice",
-        "options": ["zh", "en", "ja", "hu"],
-        "optionLabels": [
-          "%setting.previewLanguage.zh%",
-          "English (en)",
-          "日本語 (ja)",
-          "Magyar (hu)"
-        ],
+        "type": "string",
         "default": "zh"
       },
       {

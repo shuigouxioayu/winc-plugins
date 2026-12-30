@@ -12,9 +12,10 @@ It adds an inline hint after each recognized call, shows every language translat
 - **Multi-language hover**: hover a call or its hint to see translations for all JSON files in the i18n directory
 - **Configurable function names**: recognize `strings`, `t`, `$t`, `i18n.t`, `translate`, or any names your project uses
 - **Configurable i18n directory**: default `res/languages/translation`, relative to the workspace folder or absolute
-- **Preview language**: switch between `zh`, `en`, `ja`, `hu`
+- **Preview language**: any language file name such as `zh`, `zh-CN`, `en`, `en-US` or `ja`
 - **Missing translation fallback**: falls back to `zh`, then `en`, and marks `[ja missing, fallback zh]`
 - **TypeScript preserved**: proxies `typescript-language-server` and merges hover and inlay hints
+- **TypeScript server recovery**: restarts the TypeScript server if it exits unexpectedly and replays open documents
 - **Local only**: reads translation JSON files and starts local processes; no network requests, no file writes
 
 ## Requirements
@@ -51,7 +52,7 @@ return strings('item_count', { count });
 | --- | --- | --- |
 | `i18nDir` | `res/languages/translation` | Directory containing `zh.json`, `en.json`, etc. Relative paths resolve against the workspace folder |
 | `functionNames` | `strings, t, $t, i18n.t` | Comma-separated call names to preview. Dotted names are supported, and suffix matching also matches `this.$t` when `$t` is configured or `i18n.t` when `t` is configured |
-| `previewLanguage` | `zh` | Language shown in inline hints: `zh`, `en`, `ja` or `hu` |
+| `previewLanguage` | `zh` | Any language file name shown in inline hints, for example `zh`, `zh-CN`, `en-US` or `ja` |
 | `tsServer` | `auto` | TypeScript server command behind the proxy. `auto` tries the workspace, then `PATH`; `none` disables the TypeScript proxy |
 
 Changing `previewLanguage`, `i18nDir` or `functionNames` restarts the plugin language server automatically.
@@ -80,6 +81,8 @@ Notes:
 - The original `strings(...)` source is kept; hints are appended inlay hints, not visual replacements of source text.
 - Hover and inline hints cover `typescript`, `tsx` and `javascript` documents.
 - If manual LSP commands are configured in Winc for these languages, Winc uses those manual commands instead of this plugin's language server.
+- The plugin registers its language server process under the program name `node`. Server-level settings written in Winc's `lsp.servers` for `typescript-language-server` do not automatically apply to this plugin. Use the `tsServer` setting to choose or customize the backend command instead.
+- If the TypeScript server exits unexpectedly, the plugin restarts it with backoff, reinitializes it and replays open documents. After repeated failures it exits so Winc can restart the language server.
 
 ## Development
 

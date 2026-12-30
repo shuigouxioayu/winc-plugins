@@ -7,7 +7,7 @@ const os = require('os');
 const cp = require('child_process');
 const { fileURLToPath } = require('url');
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 function parseFunctionNames(value) {
   const names = String(value || '')
@@ -100,9 +100,51 @@ const workspaceFolders = [];
 let rootPath = '';
 const docs = new Map();
 const pending = new Map();
+const queuedRequests = [];
+
+const MAX_TS_RESTARTS = 3;
+const TS_RESTART_DELAYS = [500, 1000, 2000];
 
 let child = null;
-let childFailed = false;
+let childReady = false;
+let childWasReady = false;
+let shuttingDown = false;
+let lastChildInitializeParams = null;
+let restartTimer = null;
+let restartInFlight = false;
+let restartAttempts = 0;
+let internalRequestSequence = 0;
+
+let clientLocale = detectSystemLocale();
+
+function detectSystemLocale() {
+  const envLocale = process.env.WINC_I18N_LOCALE || process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG;
+  if (envLocale) return envLocale;
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().locale || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function useChineseMessages() {
+  return /^zh(?:-|_|$)/i.test(String(clientLocale || ''));
+}
+
+function missingText() {
+  return useChineseMessages() ? '（缺失）' : '(missing)';
+}
+
+function fallbackSuffix(lang, fallbackLang) {
+  if (useChineseMessages()) {
+    return ' [' + lang + ' 缺失，回退 ' + fallbackLang + ']';
+  }
+  return ' [' + lang + ' missing, fallback ' + fallbackLang + ']';
+}
+
+function previewPrefix(lang) {
+  return useChineseMessages() ? '预览（' + lang + '）：' : 'Preview (' + lang + '): ';
+}
 
 function updateWorkspace(params) {
   workspaceFolders.length = 0;
@@ -561,7 +603,7 @@ function tooltipMarkdown(dir, key, languages) {
     shown.push(lang);
     const values = loadValues(dir, lang);
     const value = hasKey(values, key) ? values[key] : null;
-    lines.push('- **' + lang + '**: ' + (value !== null ? value : '（缺失）'));
+    lines.push('- **' + lang + '**: ' + (value !== null ? value : missingText()));
   }
   return lines.join('\n');
 }
@@ -578,7 +620,7 @@ function buildInlayHints(doc, range) {
     const found = lookupTranslation(dir, config.previewLanguage, call.key);
     if (!found) continue;
     const text = interpolateTemplate(found.text, call.params);
-    const fallback = found.missing && found.lang ? ' [' + config.previewLanguage + ' 缺失，回退 ' + found.lang + ']' : '';
+    const fallback = found.missing && found.lang ? fallbackSuffix(config.previewLanguage, found.lang) : '';
     hints.push({
       position: positionAtOffset(doc.text, call.end, doc.lineStarts),
       label: '→ ' + text + fallback,
@@ -612,7 +654,7 @@ function buildHoverMarkdown(doc, position) {
   const lines = [tooltipMarkdown(dir, call.key, languages)];
   if (found) {
     lines.push('');
-    lines.push('预览（' + config.previewLanguage + '）：`' + escapeMarkdownCode(interpolateTemplate(found.text, call.params)) + '`');
+    lines.push(previewPrefix(config.previewLanguage) + '`' + escapeMarkdownCode(interpolateTemplate(found.text, call.params)) + '`');
   }
   return lines.join('\n');
 }
@@ -769,6 +811,7 @@ function handlePendingFallback() {
   const entries = Array.from(pending.values());
   pending.clear();
   for (const request of entries) {
+    if (request.internal) continue;
     try {
       if (request.method === 'initialize') {
         responseOk(request.id, standaloneInitializeResult());
@@ -786,8 +829,157 @@ function handlePendingFallback() {
   }
 }
 
+function failQueuedRequests(message) {
+  const entries = queuedRequests.splice(0);
+  for (const entry of entries) {
+    clearTimeout(entry.timer);
+    responseError(entry.message.id, -32001, message);
+  }
+}
+
+function flushQueuedRequests() {
+  const entries = queuedRequests.splice(0);
+  for (const entry of entries) {
+    clearTimeout(entry.timer);
+    if (!child || !childReady || !sendToChild(entry.message)) {
+      responseError(entry.message.id, -32001, 'TypeScript language server is not available');
+      continue;
+    }
+    pending.set(idKey(entry.message.id), {
+      id: entry.message.id,
+      method: entry.message.method,
+      params: entry.message.params
+    });
+  }
+}
+
+function queueOrRespondRequest(message) {
+  if (child && childReady) {
+    if (sendToChild(message)) {
+      pending.set(idKey(message.id), {
+        id: message.id,
+        method: message.method,
+        params: message.params
+      });
+      return true;
+    }
+    responseError(message.id, -32001, 'TypeScript language server is not available');
+    return true;
+  }
+
+  if (shuttingDown) {
+    responseError(message.id, -32601, 'TypeScript language server is not available');
+    return true;
+  }
+
+  if (restartTimer || restartInFlight) {
+    const entry = { message, timer: null };
+    entry.timer = setTimeout(() => {
+      const index = queuedRequests.indexOf(entry);
+      if (index >= 0) queuedRequests.splice(index, 1);
+      responseError(message.id, -32001, 'TypeScript language server is restarting');
+    }, 10000);
+    queuedRequests.push(entry);
+    return true;
+  }
+
+  return false;
+}
+
+function scheduleTsRestart() {
+  if (restartTimer || shuttingDown) return;
+  const delay = TS_RESTART_DELAYS[Math.min(restartAttempts, TS_RESTART_DELAYS.length - 1)];
+  restartAttempts++;
+  debug('scheduling TypeScript server restart attempt', restartAttempts, 'in', delay, 'ms');
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    restartTsServer();
+  }, delay);
+}
+
+function onRestartAttemptFailed() {
+  if (shuttingDown) return;
+  if (restartAttempts >= MAX_TS_RESTARTS) {
+    debug('TypeScript server restart limit reached; exiting for Winc to restart');
+    failQueuedRequests('TypeScript language server is not available');
+    process.exit(1);
+    return;
+  }
+  scheduleTsRestart();
+}
+
+function restartTsServer() {
+  if (shuttingDown) return;
+  if (!lastChildInitializeParams) {
+    restartInFlight = false;
+    onRestartAttemptFailed();
+    return;
+  }
+  restartInFlight = true;
+  const forwarded = startChild(lastChildInitializeParams);
+  if (!forwarded || !child) {
+    restartInFlight = false;
+    onRestartAttemptFailed();
+    return;
+  }
+  const internalId = 'winc-i18n-restart-' + String(++internalRequestSequence);
+  pending.set(idKey(internalId), {
+    id: internalId,
+    method: 'internal/initialize',
+    params: null,
+    internal: true
+  });
+  sendToChild({ jsonrpc: '2.0', id: internalId, method: 'initialize', params: forwarded });
+}
+
+function replayOpenDocuments() {
+  for (const doc of docs.values()) {
+    sendToChild({
+      jsonrpc: '2.0',
+      method: 'textDocument/didOpen',
+      params: {
+        textDocument: {
+          uri: doc.uri,
+          languageId: doc.languageId,
+          version: doc.version,
+          text: doc.text
+        }
+      }
+    });
+  }
+}
+
+function handleRestartInitializeResponse(request, message) {
+  if (message.error) {
+    debug('TypeScript restart initialize failed:', JSON.stringify(message.error));
+    restartInFlight = false;
+    restartAttempts = Math.max(restartAttempts, 1);
+    const proc = child;
+    child = null;
+    childReady = false;
+    if (proc) {
+      try {
+        proc.kill();
+      } catch (_) {
+        // ignore
+      }
+    }
+    onRestartAttemptFailed();
+    return;
+  }
+
+  debug('TypeScript server restarted');
+  restartInFlight = false;
+  restartAttempts = 0;
+  childReady = true;
+  childWasReady = true;
+  sendToChild({ jsonrpc: '2.0', method: 'initialized', params: {} });
+  replayOpenDocuments();
+  flushQueuedRequests();
+}
+
 function startChild(initializeParams) {
-  if (child || childFailed) return null;
+  if (child) return null;
   const launch = resolveTsLaunch();
   if (!launch) return null;
   try {
@@ -804,10 +996,10 @@ function startChild(initializeParams) {
   } catch (error) {
     debug('failed to spawn TypeScript server:', error.message);
     child = null;
-    childFailed = true;
     return null;
   }
 
+  childReady = false;
   const proc = child;
   const reader = new MessageReader((message) => onChildMessage(proc, message));
   proc.stdout.on('data', (chunk) => reader.feed(chunk));
@@ -816,9 +1008,20 @@ function startChild(initializeParams) {
   });
   const gone = (reason) => {
     if (child !== proc) return;
+    const wasRestart = restartInFlight;
+    if (wasRestart) restartInFlight = false;
     debug('TypeScript server stopped:', reason);
     child = null;
+    childReady = false;
     if (pending.size) handlePendingFallback();
+    if (shuttingDown) return;
+    if (wasRestart) {
+      onRestartAttemptFailed();
+      return;
+    }
+    if (childWasReady) {
+      scheduleTsRestart();
+    }
   };
   proc.on('error', (error) => {
     debug('TypeScript server error:', error.message);
@@ -885,11 +1088,29 @@ function onChildMessage(proc, message) {
   }
   pending.delete(key);
 
+  if (request.internal || request.method === 'internal/initialize') {
+    handleRestartInitializeResponse(request, message);
+    return;
+  }
+
   if (request.method === 'initialize') {
     if (message.error) {
       debug('TypeScript initialize failed:', JSON.stringify(message.error));
+      childReady = false;
+      const proc = child;
+      child = null;
+      if (proc) {
+        try {
+          proc.kill();
+        } catch (_) {
+          // ignore
+        }
+      }
       responseOk(request.id, standaloneInitializeResult());
     } else {
+      childReady = true;
+      childWasReady = true;
+      restartAttempts = 0;
       responseOk(request.id, mergeInitializeResult(message.result));
     }
     return;
@@ -949,7 +1170,7 @@ function onClientMessage(message) {
   if (!message || typeof message !== 'object') return;
 
   if (!message.method) {
-    if (child) sendToChild(message);
+    if (child && childReady) sendToChild(message);
     return;
   }
 
@@ -957,9 +1178,13 @@ function onClientMessage(message) {
   const hasId = Object.prototype.hasOwnProperty.call(message, 'id');
 
   if (method === 'initialize') {
+    if (message.params && typeof message.params.locale === 'string' && message.params.locale) {
+      clientLocale = message.params.locale;
+    }
     updateWorkspace(message.params || {});
     const childParams = startChild(message.params || {});
     if (child && childParams) {
+      lastChildInitializeParams = childParams;
       pending.set(idKey(message.id), { id: message.id, method, params: message.params });
       sendToChild({ jsonrpc: '2.0', id: message.id, method, params: childParams });
     } else {
@@ -983,7 +1208,7 @@ function onClientMessage(message) {
         lineStartsRevision: -1
       });
     }
-    if (child) sendToChild(message);
+    if (child && childReady) sendToChild(message);
     return;
   }
 
@@ -1009,36 +1234,54 @@ function onClientMessage(message) {
       doc.calls = null;
       doc.lineStarts = null;
     }
-    if (child) sendToChild(message);
+    if (child && childReady) sendToChild(message);
     return;
   }
 
   if (method === 'textDocument/didClose') {
     const item = message.params && message.params.textDocument;
     if (item && item.uri) docs.delete(item.uri);
-    if (child) sendToChild(message);
+    if (child && childReady) sendToChild(message);
     return;
   }
 
   if (method === 'shutdown') {
-    if (child && hasId) {
+    shuttingDown = true;
+    if (restartTimer) {
+      clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+    restartInFlight = false;
+    failQueuedRequests('TypeScript language server is shutting down');
+    if (child && childReady && hasId) {
       pending.set(idKey(message.id), { id: message.id, method, params: message.params });
       sendToChild(message);
-    } else if (hasId) {
-      responseOk(message.id, null);
+    } else {
+      if (child) {
+        const proc = child;
+        child = null;
+        childReady = false;
+        try {
+          proc.kill();
+        } catch (_) {
+          // ignore
+        }
+      }
+      if (hasId) responseOk(message.id, null);
     }
     return;
   }
 
   if (method === 'exit') {
-    if (child) sendToChild(message);
+    shuttingDown = true;
+    if (child && childReady) sendToChild(message);
     process.exit(0);
     return;
   }
 
   if (hasId) {
     if (method === 'textDocument/inlayHint') {
-      if (child && sendToChild(message)) {
+      if (child && childReady && sendToChild(message)) {
         pending.set(idKey(message.id), { id: message.id, method, params: message.params });
       } else {
         responseOk(message.id, inlayHintsForParams(message.params));
@@ -1046,7 +1289,7 @@ function onClientMessage(message) {
       return;
     }
     if (method === 'textDocument/hover') {
-      if (child && sendToChild(message)) {
+      if (child && childReady && sendToChild(message)) {
         pending.set(idKey(message.id), { id: message.id, method, params: message.params });
       } else {
         const hover = hoverForParams(message.params);
@@ -1054,15 +1297,12 @@ function onClientMessage(message) {
       }
       return;
     }
-    if (child && sendToChild(message)) {
-      pending.set(idKey(message.id), { id: message.id, method, params: message.params });
-    } else {
-      responseError(message.id, -32601, 'TypeScript language server is not available');
-    }
+    if (queueOrRespondRequest(message)) return;
+    responseError(message.id, -32601, 'TypeScript language server is not available');
     return;
   }
 
-  if (child) sendToChild(message);
+  if (child && childReady) sendToChild(message);
 }
 
 const clientReader = new MessageReader(onClientMessage);
